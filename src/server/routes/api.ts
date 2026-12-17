@@ -1,6 +1,7 @@
 import { Router, type Response } from 'express';
 import { ZodError } from 'zod';
-import { db, controlDb } from '../../db/index.ts';
+import { db } from '../../db/index.ts';
+import { controlDb } from '../../db/connection.ts';
 import { developerAccounts } from '../../db/control-schema.ts';
 import { getDeveloperOwnerEmail } from '../config/env.ts';
 import {
