@@ -3,27 +3,31 @@ import * as dotenv from 'dotenv';
 
 dotenv.config();
 
-const sqlHost = process.env['SQL_HOST'];
-const sqlDbName = process.env['SQL_DB_NAME'];
-const user = process.env['SQL_ADMIN_USER'];
-const password = process.env['SQL_ADMIN_PASSWORD'];
-
-if (!sqlHost) throw new Error('SQL_HOST must be set in environment variables.');
-if (!sqlDbName) throw new Error('SQL_DB_NAME must be set in environment variables.');
-if (!user) throw new Error('SQL_ADMIN_USER must be set in environment variables.');
-if (!password) throw new Error('SQL_ADMIN_PASSWORD must be set in environment variables.');
+const host = process.env['SQL_HOST'];
+const database = process.env['SQL_DB_NAME'];
+const user = process.env['SQL_USER'];
+const password = process.env['SQL_PASSWORD'];
+const hasDatabaseCredentials = Boolean(host && database && user && password);
 
 export default defineConfig({
   schema: './src/db/schema.ts',
   out: './drizzle',
   dialect: 'postgresql',
   schemaFilter: ['public'],
-  dbCredentials: {
-    host: sqlHost,
-    user,
-    password,
-    database: sqlDbName,
-    ssl: false,
-  },
+  // Schema generation works offline. Applying migrations requires the same
+  // connection variables used by the running POS server.
+  ...(hasDatabaseCredentials
+    ? {
+        dbCredentials: {
+          host: host!,
+          user: user!,
+          password: password!,
+          database: database!,
+          ssl: process.env['SQL_SSL_MODE'] === 'require'
+            ? { rejectUnauthorized: false }
+            : false,
+        },
+      }
+    : {}),
   verbose: true,
 });

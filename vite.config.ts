@@ -6,6 +6,9 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // GitHub Pages serves this repository under /pos-manager/; keep the
+    // normal root path for local development and server deployments.
+    base: process.env.GITHUB_PAGES === 'true' ? '/pos-manager/' : '/',
     plugins: [
       react(),
       tailwindcss(),
