@@ -1,7 +1,7 @@
 import { Router, type Response } from 'express';
 import { ZodError } from 'zod';
-import { db } from '../../db/index.ts';
-import { developerAccounts } from '../../db/schema.ts';
+import { db, controlDb } from '../../db/index.ts';
+import { developerAccounts } from '../../db/control-schema.ts';
 import { getDeveloperOwnerEmail } from '../config/env.ts';
 import {
   requireAnyModule,
@@ -196,26 +196,28 @@ apiRouter.use(requireAuth);
 // Session bootstrap: current user + store settings + business/module config
 apiRouter.get('/bootstrap', async (req: AuthRequest, res) => {
   try {
-    const [settings, modulePayload, devRows] = await Promise.all([
+    const [settings, modulePayload] = await Promise.all([
       getStoreSettings(),
       getStoreBusinessConfig(),
-      db.select().from(developerAccounts),
     ]);
 
     const userEmail = (req.dbUser?.email ?? '').trim().toLowerCase();
     const configuredOwner = getDeveloperOwnerEmail();
-    let hasDeveloperAccess = false;
-    if (devRows.length > 0) {
+    let hasDeveloperAccess = Boolean(configuredOwner && userEmail === configuredOwner);
+
+    // Developer identities belong to the isolated control-plane database, never
+    // the POS installation database. If it is not configured in a POS-only
+    // environment, keep the workspace available but do not grant console access.
+    try {
+      const devRows = await controlDb.select().from(developerAccounts);
       hasDeveloperAccess = devRows.some(
         (d) =>
           d.isActive &&
-          (d.email.toLowerCase() === userEmail ||
+          (d.email.trim().toLowerCase() === userEmail ||
             (req.dbUser?.uid && d.uid === req.dbUser.uid)),
       );
-    } else if (configuredOwner) {
-      hasDeveloperAccess = userEmail === configuredOwner;
-    } else {
-      hasDeveloperAccess = req.dbUser?.role === 'admin';
+    } catch (error) {
+      console.warn('Developer access lookup unavailable; using configured owner identity only.', error);
     }
 
     res.json({
