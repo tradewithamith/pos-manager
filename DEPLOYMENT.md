@@ -11,7 +11,7 @@ Create/configure these resources in the same Google Cloud project:
 - Create a Secret Manager secret named `pos-sql-password` and add the existing database user's password as its latest version.
 - Configure a GitHub Actions Workload Identity Federation provider for this repository and a deploy service account.
 - Grant the deploy service account permissions to deploy Cloud Run services, build source, use the Cloud SQL instance, and access the `pos-sql-password` secret. The Cloud Run runtime service account also needs Cloud SQL Client and Secret Manager Secret Accessor.
-- Ensure the Firebase Authentication project's authorized domains include the final Cloud Run hostname (or the custom domain used later).
+- Firebase client/Admin configuration currently points to the separate Firebase project `flowing-amphora-kc62s` in `firebase-applet-config.json`; the Google Cloud project used for Cloud Run does not automatically replace that Firebase project. Ensure its Firebase Authentication authorized domains include the final Cloud Run hostname (or custom domain), and configure the Cloud Run runtime identity to use the intended Firebase Admin credentials.
 
 ## GitHub Actions configuration
 
@@ -32,6 +32,7 @@ Set these GitHub Actions **Secrets**:
 |---|---|
 | `GCP_WORKLOAD_IDENTITY_PROVIDER` | Full Workload Identity Provider resource name |
 | `GCP_SERVICE_ACCOUNT` | Deploy service account email |
+| `SQL_USER` | PostgreSQL database username (GitHub Actions secret) |
 
 The database password is read by Cloud Run from Secret Manager secret `pos-sql-password`; it is not committed to GitHub.
 
