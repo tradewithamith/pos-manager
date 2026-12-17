@@ -1,10 +1,9 @@
 import type { NextFunction, Request, Response } from 'express';
 import type { DecodedIdToken } from 'firebase-admin/auth';
-import { asc, count, eq } from 'drizzle-orm';
+import { count, eq } from 'drizzle-orm';
 import { adminAuth } from '../../lib/firebase-admin.ts';
-import { db } from '../../db/index.ts';
-import { developerAccounts, users } from '../../db/schema.ts';
-import { ensureDatabaseSeeded } from '../../db/seed.ts';
+import { controlDb as db } from '../../db/connection.ts';
+import { developerAccounts } from '../../db/control-schema.ts';
 import { getDeveloperOwnerEmail } from '../config/env.ts';
 import { AppError, isAppError } from '../utils/errors.ts';
 
@@ -72,47 +71,13 @@ export async function authenticateDeveloperAccount(
         };
       }
 
-      // 2. First-ever developer console initialization (ONLY when developer_accounts is completely empty)
-      const totalDevs = await tx
-        .select({ value: count() })
-        .from(developerAccounts);
-
+      // 2. Bootstrap is permitted only for the explicitly configured owner email.
+      // Never infer control-plane ownership from POS users or an empty POS database.
       if ((totalDevs[0]?.value ?? 0) === 0) {
-        let isAuthorizedInitialOwner = false;
-
-        if (configuredOwnerEmail) {
-          isAuthorizedInitialOwner = email === configuredOwnerEmail;
-        } else {
-          // Only the earliest active admin user in the master instance can claim initial owner role
-          const earliestAdmins = await tx
-            .select({
-              id: users.id,
-              email: users.email,
-              role: users.role,
-              isActive: users.isActive,
-            })
-            .from(users)
-            .where(eq(users.role, 'admin'))
-            .orderBy(asc(users.createdAt), asc(users.id))
-            .limit(1);
-
-          const primaryAdmin = earliestAdmins[0];
-          if (primaryAdmin && primaryAdmin.isActive) {
-            isAuthorizedInitialOwner =
-              primaryAdmin.email.trim().toLowerCase() === email;
-          } else {
-            // Fresh database with zero users yet
-            const totalPosUsers = await tx
-              .select({ value: count() })
-              .from(users);
-            isAuthorizedInitialOwner = (totalPosUsers[0]?.value ?? 0) === 0;
-          }
-        }
-
-        if (!isAuthorizedInitialOwner) {
+        if (!configuredOwnerEmail || email !== configuredOwnerEmail) {
           throw new AppError(
             403,
-            'Access Denied: VALTKAIN POS Developer Console is restricted to the verified software owner.',
+            'Access Denied: Configure DEVELOPER_OWNER_EMAIL to authorize the initial VALTKAIN software owner.',
           );
         }
 
@@ -235,7 +200,6 @@ export const requireDeveloperAuth = async (
   }
 
   try {
-    await ensureDatabaseSeeded();
     const devAccount = await authenticateDeveloperAccount(
       decoded.uid,
       decoded.email,
