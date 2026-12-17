@@ -49,3 +49,13 @@ Check the Cloud Run `/api/health` endpoint after deployment. It confirms the HTT
 - The current server creates a PostgreSQL pool from `SQL_HOST`, `SQL_USER`, `SQL_PASSWORD`, and `SQL_DB_NAME`. Cloud Run mounts the existing Cloud SQL instance and uses the Unix socket path `/cloudsql/INSTANCE_CONNECTION_NAME`.
 - The existing Firebase client config remains public client configuration. Firebase Admin uses Cloud Run Application Default Credentials and the project ID in `firebase-applet-config.json`.
 - GitHub Pages is not the production app URL once Cloud Run is deployed; use the Cloud Run URL (or a custom domain) for the complete POS.
+
+
+## Database connection boundaries (isolation groundwork)
+
+The runtime now creates PostgreSQL pools by explicit credential namespace:
+
+- `SQL_HOST`, `SQL_PORT`, `SQL_USER`, `SQL_PASSWORD`, `SQL_DB_NAME`, `SQL_SSL_MODE`: the current POS installation database.
+- `CONTROL_SQL_HOST`, `CONTROL_SQL_PORT`, `CONTROL_SQL_USER`, `CONTROL_SQL_PASSWORD`, `CONTROL_SQL_DB_NAME`, `CONTROL_SQL_SSL_MODE`: reserved for the VALTKAIN control-plane database.
+
+The connection factory does not fall back between namespaces. Missing credentials fail explicitly rather than silently connecting to the other database. The current application still routes developer-console queries through the existing POS database; this commit only establishes the separate connection boundary and does not claim that the control-plane schema or service routing has been migrated. Do not configure or rely on CONTROL_SQL_* in production until the control-plane schema, migrations, and developer-service routing are completed and tested.
