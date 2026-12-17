@@ -3,26 +3,26 @@ import * as dotenv from 'dotenv';
 
 dotenv.config();
 
-const sqlHost = process.env['SQL_HOST'];
-const sqlDbName = process.env['SQL_DB_NAME'];
-const user = process.env['SQL_ADMIN_USER'];
-const password = process.env['SQL_ADMIN_PASSWORD'];
-const hasMigrationCredentials = Boolean(sqlHost && sqlDbName && user && password);
+const host = process.env['SQL_HOST'];
+const database = process.env['SQL_DB_NAME'];
+const user = process.env['SQL_USER'];
+const password = process.env['SQL_PASSWORD'];
+const hasDatabaseCredentials = Boolean(host && database && user && password);
 
 export default defineConfig({
   schema: './src/db/schema.ts',
   out: './drizzle',
   dialect: 'postgresql',
   schemaFilter: ['public'],
-  // "generate" only needs the schema and must work without a live database.
-  // "migrate" requires all four SQL_ADMIN_* connection values.
-  ...(hasMigrationCredentials
+  // Schema generation works offline. Applying migrations requires the same
+  // connection variables used by the running POS server.
+  ...(hasDatabaseCredentials
     ? {
         dbCredentials: {
-          host: sqlHost!,
+          host: host!,
           user: user!,
           password: password!,
-          database: sqlDbName!,
+          database: database!,
           ssl: process.env['SQL_SSL_MODE'] === 'require'
             ? { rejectUnauthorized: false }
             : false,
