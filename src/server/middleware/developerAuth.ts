@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import type { DecodedIdToken } from 'firebase-admin/auth';
-import { count, eq } from 'drizzle-orm';
+import { count, eq, sql } from 'drizzle-orm';
 import { adminAuth } from '../../lib/firebase-admin.ts';
 import { controlDb as db } from '../../db/connection.ts';
 import { developerAccounts } from '../../db/control-schema.ts';
@@ -35,6 +35,10 @@ export async function authenticateDeveloperAccount(
 
   try {
     return await db.transaction(async (tx) => {
+      // Serialize first-owner bootstrap across concurrent login requests/instances.
+      // The transaction-scoped lock is released automatically on commit/rollback.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(734821905112)`);
+
       // 1. Existing developer account matched by UID
       const byUid = await tx
         .select()
