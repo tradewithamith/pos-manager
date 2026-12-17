@@ -9,7 +9,7 @@ import {
   inArray,
   or,
 } from 'drizzle-orm';
-import { db } from '../../db/index.ts';
+import { controlDb as db } from '../../db/connection.ts';
 import {
   availableModules,
   clientBrandings,
@@ -35,7 +35,6 @@ import {
   type BusinessType,
   type ModuleKey,
 } from '../config/businessModules.ts';
-import { ensureBusinessModulesSeeded } from './businessConfigService.ts';
 import {
   buildEnvTemplateForInstallation,
   getDeploymentProvider,
@@ -103,7 +102,6 @@ export function getDeveloperCatalog() {
 }
 
 export async function getDeveloperOverview() {
-  await ensureBusinessModulesSeeded();
 
   const [
     clientsRows,
