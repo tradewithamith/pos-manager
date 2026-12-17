@@ -24,5 +24,11 @@ jobs:
       - name: TypeScript check
         run: bun run lint
 
+      - name: Generate POS database migration SQL
+        run: bun run db:generate
+
+      - name: Generate control-plane migration SQL
+        run: bun run db:generate:control
+
       - name: Production build
         run: bun run build
