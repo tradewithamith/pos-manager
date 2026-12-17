@@ -7,7 +7,8 @@ The production deployment target is one Cloud Run service serving both the Vite-
 Create/configure these resources in the same Google Cloud project:
 
 - Enable Cloud Run, Cloud Build, Artifact Registry, Secret Manager, and Cloud SQL Admin APIs.
-- Keep the existing PostgreSQL Cloud SQL instance and database. Do not recreate or reset it.
+- Create a dedicated PostgreSQL Cloud SQL instance and database for the VALTKAIN control plane only when the architecture and billing are approved. The current code still stores developer accounts, client records, licenses, and POS operational data in the same configured database; it is **not yet safe to use as a shared control-plane database plus separately client-owned databases**.
+- Each commercial client installation must ultimately receive its own database and deployment, with its own credentials and isolated operational data. The current Cloud Run workflow deploys only one shared service and reads one SQL connection; it does not yet automate per-client isolated deployments.
 - Create a Secret Manager secret named `pos-sql-password` and add the existing database user's password as its latest version.
 - Configure a GitHub Actions Workload Identity Federation provider for this repository and a deploy service account.
 - Grant the deploy service account permissions to deploy Cloud Run services, build source, use the Cloud SQL instance, and access the `pos-sql-password` secret. The Cloud Run runtime service account also needs Cloud SQL Client and Secret Manager Secret Accessor.
@@ -23,7 +24,7 @@ Set these GitHub Actions **Variables**:
 | `GCP_REGION` | Cloud Run region, e.g. `asia-south1` |
 | `CLOUD_RUN_SERVICE` | Service name, e.g. `commerceos-pos` |
 | `CLOUD_SQL_INSTANCE` | Full Cloud SQL connection name: `project-id:region:instance-name` |
-| `SQL_DB_NAME` | Existing PostgreSQL database name |
+| `SQL_DB_NAME` | PostgreSQL database name for the current single-service deployment |
 | `DEVELOPER_OWNER_EMAIL` | Owner email allowed by the Developer Console |
 
 Set these GitHub Actions **Secrets**:
@@ -38,7 +39,7 @@ The database password is read by Cloud Run from Secret Manager secret `pos-sql-p
 
 ## Deploy
 
-After the prerequisites and GitHub Actions variables/secrets are configured, merge the deployment PR into `main`. The `Deploy CommerceOS POS to Cloud Run` workflow will build from the repository's Dockerfile and deploy the service. The workflow intentionally does not run database migrations or seed/reset data.
+Do not deploy a commercial client installation from this workflow yet. It currently deploys one shared Cloud Run service against one database and does not provision isolated client databases/services. Complete the control-plane/client-database separation and initial migration first. The workflow intentionally does not run database migrations or seed/reset data.
 
 Check the Cloud Run `/api/health` endpoint after deployment. It confirms the HTTP service is running but does not test database connectivity or authenticated POS workflows; those must be verified separately.
 
