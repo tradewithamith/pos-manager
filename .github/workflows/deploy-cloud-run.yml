@@ -36,7 +36,6 @@ jobs:
           SERVICE: ${{ vars.CLOUD_RUN_SERVICE }}
           CLOUD_SQL_INSTANCE: ${{ vars.CLOUD_SQL_INSTANCE }}
           SQL_USER: ${{ secrets.SQL_USER }}
-          SQL_PASSWORD: ${{ secrets.SQL_PASSWORD }}
           SQL_DB_NAME: ${{ vars.SQL_DB_NAME }}
           DEVELOPER_OWNER_EMAIL: ${{ vars.DEVELOPER_OWNER_EMAIL }}
         run: |
@@ -46,7 +45,7 @@ jobs:
           test -n "$SERVICE"
           test -n "$CLOUD_SQL_INSTANCE"
           test -n "$SQL_USER"
-          test -n "$SQL_PASSWORD"
+          gcloud secrets describe pos-sql-password --project "$PROJECT_ID" >/dev/null
           test -n "$SQL_DB_NAME"
 
           gcloud config set project "$PROJECT_ID"
