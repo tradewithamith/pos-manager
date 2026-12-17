@@ -67,5 +67,18 @@ export function createDatabaseConnection(
 // POS installation database. Do not use this connection for developer records.
 export const db = createDatabaseConnection('SQL');
 
-// VALTKAIN developer/control-plane database. Requires CONTROL_SQL_* credentials.
-export const controlDb = createDatabaseConnection('CONTROL_SQL');
+// Lazy proxy: POS-only deployments can start without control-plane credentials.
+// The first actual developer-console DB operation requires CONTROL_SQL_*.
+type ControlDatabase = ReturnType<typeof createDatabaseConnection>;
+let controlDatabaseInstance: ControlDatabase | undefined;
+function getControlDatabase(): ControlDatabase {
+  controlDatabaseInstance ??= createDatabaseConnection('CONTROL_SQL');
+  return controlDatabaseInstance;
+}
+export const controlDb = new Proxy({} as ControlDatabase, {
+  get(_target, property) {
+    const database = getControlDatabase() as Record<PropertyKey, unknown>;
+    const value = database[property];
+    return typeof value === 'function' ? value.bind(database) : value;
+  },
+});
