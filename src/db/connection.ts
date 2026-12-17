@@ -77,8 +77,8 @@ function getControlDatabase(): ControlDatabase {
 }
 export const controlDb = new Proxy({} as ControlDatabase, {
   get(_target, property) {
-    const database = getControlDatabase() as Record<PropertyKey, unknown>;
-    const value = database[property];
+    const database = getControlDatabase();
+    const value = Reflect.get(database, property);
     return typeof value === 'function' ? value.bind(database) : value;
   },
 });
