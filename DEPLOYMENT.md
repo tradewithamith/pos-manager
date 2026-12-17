@@ -1,0 +1,49 @@
+# Production deployment
+
+The production deployment target is one Cloud Run service serving both the Vite-built React app and the Express API. This keeps authenticated `/api/*` calls same-origin. GitHub Pages is only a static frontend host and cannot run the API or connect the app to PostgreSQL by itself.
+
+## Cloud Run prerequisites
+
+Create/configure these resources in the same Google Cloud project:
+
+- Enable Cloud Run, Cloud Build, Artifact Registry, Secret Manager, and Cloud SQL Admin APIs.
+- Keep the existing PostgreSQL Cloud SQL instance and database. Do not recreate or reset it.
+- Create a Secret Manager secret named `pos-sql-password` and add the existing database user's password as its latest version.
+- Configure a GitHub Actions Workload Identity Federation provider for this repository and a deploy service account.
+- Grant the deploy service account permissions to deploy Cloud Run services, build source, use the Cloud SQL instance, and access the `pos-sql-password` secret. The Cloud Run runtime service account also needs Cloud SQL Client and Secret Manager Secret Accessor.
+- Ensure the Firebase Authentication project's authorized domains include the final Cloud Run hostname (or the custom domain used later).
+
+## GitHub Actions configuration
+
+Set these GitHub Actions **Variables**:
+
+| Variable | Value |
+|---|---|
+| `GCP_PROJECT_ID` | Google Cloud project ID |
+| `GCP_REGION` | Cloud Run region, e.g. `asia-south1` |
+| `CLOUD_RUN_SERVICE` | Service name, e.g. `commerceos-pos` |
+| `CLOUD_SQL_INSTANCE` | Full Cloud SQL connection name: `project-id:region:instance-name` |
+| `SQL_DB_NAME` | Existing PostgreSQL database name |
+| `DEVELOPER_OWNER_EMAIL` | Owner email allowed by the Developer Console |
+
+Set these GitHub Actions **Secrets**:
+
+| Secret | Value |
+|---|---|
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` | Full Workload Identity Provider resource name |
+| `GCP_SERVICE_ACCOUNT` | Deploy service account email |
+
+The database password is read by Cloud Run from Secret Manager secret `pos-sql-password`; it is not committed to GitHub.
+
+## Deploy
+
+After the prerequisites and GitHub Actions variables/secrets are configured, merge the deployment PR into `main`. The `Deploy CommerceOS POS to Cloud Run` workflow will build from the repository's Dockerfile and deploy the service. The workflow intentionally does not run database migrations or seed/reset data.
+
+Check the Cloud Run `/api/health` endpoint after deployment. It confirms the HTTP service is running but does not test database connectivity or authenticated POS workflows; those must be verified separately.
+
+## Important
+
+- Never commit `.env`, database passwords, Firebase service-account keys, or other credentials.
+- The current server creates a PostgreSQL pool from `SQL_HOST`, `SQL_USER`, `SQL_PASSWORD`, and `SQL_DB_NAME`. Cloud Run mounts the existing Cloud SQL instance and uses the Unix socket path `/cloudsql/INSTANCE_CONNECTION_NAME`.
+- The existing Firebase client config remains public client configuration. Firebase Admin uses Cloud Run Application Default Credentials and the project ID in `firebase-applet-config.json`.
+- GitHub Pages is not the production app URL once Cloud Run is deployed; use the Cloud Run URL (or a custom domain) for the complete POS.
