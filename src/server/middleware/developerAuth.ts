@@ -71,6 +71,10 @@ export async function authenticateDeveloperAccount(
         };
       }
 
+      const totalDevs = await tx
+        .select({ value: count() })
+        .from(developerAccounts);
+
       // 2. Bootstrap is permitted only for the explicitly configured owner email.
       // Never infer control-plane ownership from POS users or an empty POS database.
       if ((totalDevs[0]?.value ?? 0) === 0) {
