@@ -47,6 +47,43 @@ import {
 import type { AuthenticatedDeveloper } from '../middleware/developerAuth.ts';
 import { AppError } from '../utils/errors.ts';
 
+let controlModuleSeedPromise: Promise<void> | null = null;
+
+async function ensureBusinessModulesSeeded(): Promise<void> {
+  if (!controlModuleSeedPromise) {
+    controlModuleSeedPromise = (async () => {
+      for (const mod of MODULE_CATALOG) {
+        await db
+          .insert(availableModules)
+          .values({
+            moduleKey: mod.moduleKey,
+            name: mod.name,
+            description: mod.description,
+            category: mod.category,
+            recommendedForTypes: mod.recommendedForTypes,
+            isCoreDefault: mod.isCoreDefault,
+            sortOrder: mod.sortOrder,
+          })
+          .onConflictDoUpdate({
+            target: availableModules.moduleKey,
+            set: {
+              name: mod.name,
+              description: mod.description,
+              category: mod.category,
+              recommendedForTypes: mod.recommendedForTypes,
+              isCoreDefault: mod.isCoreDefault,
+              sortOrder: mod.sortOrder,
+            },
+          });
+      }
+    })().catch((error) => {
+      controlModuleSeedPromise = null;
+      throw error;
+    });
+  }
+  await controlModuleSeedPromise;
+}
+
 function generateCode(prefix: string): string {
   const token = crypto.randomBytes(3).toString('hex').toUpperCase();
   return `${prefix}-${token}`;
