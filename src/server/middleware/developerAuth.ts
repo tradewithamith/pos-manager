@@ -35,10 +35,6 @@ export async function authenticateDeveloperAccount(
 
   try {
     return await db.transaction(async (tx) => {
-      // Serialize first-owner bootstrap across concurrent login requests/instances.
-      // The transaction-scoped lock is released automatically on commit/rollback.
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(734821905112)`);
-
       // 1. Existing developer account matched by UID
       const byUid = await tx
         .select()
@@ -74,6 +70,10 @@ export async function authenticateDeveloperAccount(
           isActive: updated.isActive,
         };
       }
+
+      // Only unbound sign-ins need this lock. It prevents two first-owner
+      // bootstrap requests racing while keeping normal developer logins concurrent.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(734821905112)`);
 
       const totalDevs = await tx
         .select({ value: count() })
