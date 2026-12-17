@@ -1,6 +1,7 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import * as schema from './schema.ts';
+import { controlPlaneSchema } from './control-schema.ts';
 
 declare global {
   // Keep one pool per logical database in development hot-reload and production.
@@ -60,8 +61,11 @@ export function createDatabaseConnection(
     pools[prefix] = pool;
   }
 
-  return drizzle(pool, { schema });
+  return drizzle(pool, { schema: prefix === 'CONTROL_SQL' ? controlPlaneSchema : schema });
 }
 
 // POS installation database. Do not use this connection for developer records.
 export const db = createDatabaseConnection('SQL');
+
+// VALTKAIN developer/control-plane database. Requires CONTROL_SQL_* credentials.
+export const controlDb = createDatabaseConnection('CONTROL_SQL');
