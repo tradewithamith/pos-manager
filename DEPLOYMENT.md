@@ -59,3 +59,23 @@ The runtime now creates PostgreSQL pools by explicit credential namespace:
 - `CONTROL_SQL_HOST`, `CONTROL_SQL_PORT`, `CONTROL_SQL_USER`, `CONTROL_SQL_PASSWORD`, `CONTROL_SQL_DB_NAME`, `CONTROL_SQL_SSL_MODE`: reserved for the VALTKAIN control-plane database.
 
 The connection factory does not fall back between namespaces. Missing credentials fail explicitly rather than silently connecting to the other database. The current application still routes developer-console queries through the existing POS database; this commit only establishes the separate connection boundary and does not claim that the control-plane schema or service routing has been migrated. Do not configure or rely on CONTROL_SQL_* in production until the control-plane schema, migrations, and developer-service routing are completed and tested.
+
+
+## Control-plane database separation (implementation step)
+
+Developer Console authentication and developer-service queries now use the separate control-plane schema and connection. POS operational routes continue to use the POS database connection.
+
+Create the control-plane database separately and configure these runtime variables only when that database is ready:
+
+- `CONTROL_SQL_HOST`
+- `CONTROL_SQL_PORT` (optional; defaults to 5432)
+- `CONTROL_SQL_DB_NAME`
+- `CONTROL_SQL_USER`
+- `CONTROL_SQL_PASSWORD` (Secret Manager secret)
+- `CONTROL_SQL_SSL_MODE=require` when required by the PostgreSQL provider
+
+The POS runtime variables remain `SQL_HOST`, `SQL_PORT`, `SQL_DB_NAME`, `SQL_USER`, and `SQL_PASSWORD`. There is no credential fallback between the two connections. The control-plane connection is lazy so POS-only routes can initialize without control-plane credentials; Developer Console API operations require valid CONTROL_SQL_* configuration.
+
+Generate and review the control-plane migration with `bun run db:generate:control`. Apply it only to the dedicated control-plane database using `bun run db:migrate:control` after configuring CONTROL_SQL_* credentials. The control-plane migration output is `drizzle-control/`; do not apply POS migrations to the control-plane database or vice versa.
+
+Developer Console first-owner bootstrap now requires an exact match with `DEVELOPER_OWNER_EMAIL`; it no longer derives owner access from POS user records. Existing developer accounts must be migrated into the control-plane database before switching a live installation. This code change does not move existing records automatically, create cloud resources, or constitute a production migration.
